@@ -8,3 +8,6 @@ __pycache__/
 venv/
 *.log
 state/
+REVIEW.md
+CHEATSHEET_RU.md
+fh_description.txt

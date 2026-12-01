@@ -108,7 +108,7 @@ Telegram ──long polling──> bot/main.py ──update dict──> bot/hand
 - Sessions live in memory: a restart forgets half-filled forms. For production: SQLite or Redis.
 - Updates are handled one by one; a slow Claude call delays other users by a few seconds.
   For a busy shop: a webhook plus a worker pool, or aiogram 3 (not available in the offline build
-  environment, so the client here is a ~110-line `urllib` one).
+  environment, so the client here is a small `urllib` one).
 - No conversation memory beyond the previous question.
 - No retry for Anthropic 429/529: the bot answers offline for that message.
 - **The AI path has not been run against the live API yet** (no key in the build environment). Before
