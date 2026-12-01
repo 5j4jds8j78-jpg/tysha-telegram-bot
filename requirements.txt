@@ -1,0 +1,4 @@
+# The bot itself uses only the Python 3.10+ standard library.
+# Development / portfolio images:
+pytest>=7
+Pillow>=10
