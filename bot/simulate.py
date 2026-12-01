@@ -25,6 +25,7 @@ from .assistant import Assistant
 from .config import Settings
 from .handlers import BTN_CATALOG, BTN_HUMAN, BTN_ORDER, BTN_QUIZ, Dispatcher
 from .knowledge import KnowledgeBase
+from .leadstore import LeadStore
 from .llm import ClaudeClient
 from .orders import DemoOrders
 
@@ -40,6 +41,7 @@ class Event:
     photo: str | None = None
     markup: dict | None = None
     time: str = ""
+    message_id: int = 0
 
 
 @dataclass
@@ -51,10 +53,11 @@ class Recorder:
     admin: list[Event] = field(default_factory=list)
 
     def send_message(self, chat_id, text, reply_markup=None):
-        e = Event("bot", text, None, reply_markup, self.clock.hhmm())
-        (self.admin if chat_id == ADMIN_ID else self.events).append(e)
+        target = self.admin if chat_id == ADMIN_ID else self.events
+        e = Event("bot", text, None, reply_markup, self.clock.hhmm(), len(target) + 1)
+        target.append(e)
         self.clock.tick(4)
-        return {"message_id": len(self.events)}
+        return {"message_id": e.message_id}
 
     def send_photo(self, chat_id, photo, caption, reply_markup=None):
         self.events.append(Event("bot", caption, photo, reply_markup, self.clock.hhmm()))
@@ -126,7 +129,7 @@ def run(name: str, steps: list[tuple], live: bool = False) -> tuple[list[Event],
     llm = ClaudeClient(settings.anthropic_api_key, settings.claude_model) if (live and settings.ai_enabled) else None
     clock = FakeClock()
     rec = Recorder(clock)
-    d = Dispatcher(settings, kb, rec, Assistant(kb, llm), DemoOrders(), clock=clock, now=clock.now)
+    d = Dispatcher(settings, kb, rec, Assistant(kb, llm), DemoOrders(), clock=clock, now=clock.now, leads=LeadStore(None))
     ids = itertools.count(1)
     for step in steps:
         kind, value = step[0], step[1]
@@ -147,7 +150,7 @@ def run(name: str, steps: list[tuple], live: bool = False) -> tuple[list[Event],
                 "chat": {"id": ADMIN_ID, "type": "private"},
                 "from": {"id": ADMIN_ID, "first_name": "Manager"},
                 "text": value,
-                "reply_to_message": {"message_id": 1, "text": plain(lead.text)},
+                "reply_to_message": {"message_id": lead.message_id, "from": {"id": 1, "is_bot": True}, "text": plain(lead.text)},
             }
             d.handle({"update_id": next(ids), "message": admin_msg})
         elif kind == "tap":

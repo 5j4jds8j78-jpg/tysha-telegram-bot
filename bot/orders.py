@@ -8,6 +8,7 @@ nothing.
 from __future__ import annotations
 
 import base64
+import html
 import json
 import logging
 import re
@@ -40,12 +41,12 @@ class OrderInfo:
     tracking: str | None = None
 
     def describe(self) -> str:
-        status = STATUS_TEXT.get(self.status, self.status)
-        text = f"Замовлення №{self.number}: {status}."
+        status = STATUS_TEXT.get(self.status, html.escape(self.status))
+        text = f"Замовлення №{html.escape(self.number)}: {status}."
         if self.total is not None:
             text += f" Сума: {self.total} ₴."
         if self.tracking:
-            text += f"\nТТН Нової Пошти: <code>{self.tracking}</code>"
+            text += f"\nТТН Нової Пошти: <code>{html.escape(self.tracking)}</code>"
         return text
 
 

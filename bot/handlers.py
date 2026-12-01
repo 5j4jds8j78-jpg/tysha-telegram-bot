@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 from .assistant import Assistant, Reply
 from .config import DATA_DIR, Settings
 from .knowledge import KnowledgeBase, Product
+from .leadstore import LeadStore
 from .orders import OrderSource
 from .quiz import QUESTIONS, option_traits, recommend
 from .ratelimit import RateLimiter
@@ -75,7 +76,9 @@ HUMAN_INTENT = re.compile(
     r"|жив\w*\s+людин|з\s+людиною|передзвоніть|зателефонуйте мені",
     re.I,
 )
-MAX_ORDER_ATTEMPTS = 3
+MAX_ORDER_ATTEMPTS = 3  # per conversation, then a human is offered
+ORDER_LOCKOUT_MISSES = 5  # per user per hour, survives /start and new conversations
+ORDER_LOCKOUT_WINDOW = 3600.0
 KYIV = ZoneInfo("Europe/Kyiv")
 
 
@@ -122,6 +125,7 @@ class Dispatcher:
         limiter: RateLimiter | None = None,
         clock: Callable[[], float] = time.monotonic,
         now: Callable[[], datetime] = lambda: datetime.now(KYIV),
+        leads: LeadStore | None = None,
     ):
         self.s = settings
         self.kb = kb
@@ -132,6 +136,8 @@ class Dispatcher:
         self.clock = clock
         self.now = now
         self.sessions: dict[int, Session] = {}
+        self.leads = leads if leads is not None else LeadStore(None)
+        self.order_misses: dict[int, list[float]] = {}
 
     # -- utils -------------------------------------------------------------------------
     def uid(self, user_id: int) -> str:
@@ -148,6 +154,8 @@ class Dispatcher:
         now = self.clock()
         for chat_id in [c for c, s in self.sessions.items() if now - s.touched > idle]:
             del self.sessions[chat_id]
+        for chat_id in [c for c, ts in self.order_misses.items() if not ts or now - ts[-1] > ORDER_LOCKOUT_WINDOW]:
+            del self.order_misses[chat_id]
         self.limiter.cleanup(idle)
 
     def product_url(self, p: Product) -> str:
@@ -155,9 +163,9 @@ class Dispatcher:
 
     def send_card(self, chat_id: int, p: Product) -> None:
         attrs = " · ".join(v for k, v in p.attributes.items() if k in ("Вода", "Час", "Фасування", "Об’єм"))
-        caption = f"<b>{html.escape(p.name)}</b>\n{p.price_text()}\n\n{p.short}"
+        caption = f"<b>{html.escape(p.name)}</b>\n{html.escape(p.price_text())}\n\n{html.escape(p.short)}"
         if attrs:
-            caption += f"\n<i>{attrs}</i>"
+            caption += f"\n<i>{html.escape(attrs)}</i>"
         markup = {"inline_keyboard": [[{"text": "Відкрити в магазині", "url": self.product_url(p)}]]}
         self.api.send_photo(chat_id, str(DATA_DIR / "images" / p.image), caption, markup)
 
@@ -165,17 +173,19 @@ class Dispatcher:
     def handle(self, update: dict) -> None:
         if "callback_query" in update:
             cq = update["callback_query"]
-            chat_id = cq["message"]["chat"]["id"]
-            user_id = cq["from"]["id"]
-            if not self._admit(chat_id, user_id):
-                self.api.answer_callback_query(cq["id"])
-                return
+            # Answer first, so the button spinner never hangs, whatever happens next.
             self.api.answer_callback_query(cq["id"])
-            self.on_callback(chat_id, cq["from"], cq.get("data", ""))
+            message = cq.get("message") or {}  # absent for inline-mode or very old messages
+            chat = message.get("chat") or {}
+            user = cq.get("from") or {}
+            if "id" not in chat or "id" not in user or chat.get("type", "private") != "private":
+                return
+            if self._admit(chat["id"], user["id"]):
+                self.on_callback(chat["id"], user, cq.get("data", ""))
             return
 
         msg = update.get("message")
-        if not msg:
+        if not msg or "from" not in msg or "chat" not in msg:
             return
         chat_id = msg["chat"]["id"]
         if self.s.admin_chat_id is not None and chat_id == self.s.admin_chat_id and msg.get("reply_to_message"):
@@ -356,12 +366,12 @@ class Dispatcher:
             f"Телефон: {lead['phone']}\n"
             f"Telegram: {html.escape(username)}\n"
             f"Питання: {html.escape(question) if question else 'не вказано'}\n"
-            f"Час: {self.now().strftime('%d.%m.%Y %H:%M')}\n"
-            f"ID: {chat_id}\n\n"
+            f"Час: {self.now().strftime('%d.%m.%Y %H:%M')}\n\n"
             "<i>Відповідь на це повідомлення (Reply) бот перешле клієнту.</i>"
         )
         try:
-            self.api.send_message(self.s.admin_chat_id, text)
+            sent = self.api.send_message(self.s.admin_chat_id, text)
+            self.leads.put(sent["message_id"], chat_id)
             return True
         except Exception as exc:  # network / blocked bot / wrong chat id
             log.error("lead not forwarded: %s", type(exc).__name__)
@@ -369,12 +379,13 @@ class Dispatcher:
 
     def on_admin_message(self, msg: dict) -> bool:
         """Manager replies to a lead message -> the text goes to that customer."""
-        original = (msg.get("reply_to_message") or {}).get("text", "")
-        m = re.search(r"ID:\s*(\d+)", original)
+        replied = msg.get("reply_to_message") or {}
         text = (msg.get("text") or "").strip()
-        if not m or not text or "Нова заявка з бота" not in original:
+        if not (replied.get("from") or {}).get("is_bot"):
             return False
-        target = int(m.group(1))
+        target = self.leads.get(replied.get("message_id"))
+        if target is None or not text:
+            return False
         try:
             self.api.send_message(target, f"<b>Менеджер «Тиші»:</b>\n{html.escape(text)}")
             self.api.send_message(self.s.admin_chat_id, "Надіслано клієнту.")
@@ -385,7 +396,16 @@ class Dispatcher:
         return True
 
     # -- order status ------------------------------------------------------------------
+    def _order_locked(self, chat_id: int) -> bool:
+        now = self.clock()
+        recent = [t for t in self.order_misses.get(chat_id, []) if now - t < ORDER_LOCKOUT_WINDOW]
+        self.order_misses[chat_id] = recent
+        return len(recent) >= ORDER_LOCKOUT_MISSES
+
     def start_order(self, chat_id: int, sess: Session) -> None:
+        if self._order_locked(chat_id):
+            self.api.send_message(chat_id, "Забагато невдалих спроб. Спробуйте через годину або зверніться до менеджера.", HUMAN_BUTTON)
+            return
         sess.mode, sess.data = "order_number", {"attempts": 0}
         self.api.send_message(chat_id, "Напишіть номер замовлення — він є в листі чи SMS після оформлення.", CANCEL_MENU)
 
@@ -400,6 +420,10 @@ class Dispatcher:
             self.api.send_message(chat_id, "Для перевірки: останні 4 цифри телефону, вказаного в замовленні.", CANCEL_MENU)
             return
 
+        if self._order_locked(chat_id):
+            sess.mode, sess.data = None, {}
+            self.api.send_message(chat_id, "Забагато невдалих спроб. Спробуйте через годину або зверніться до менеджера.", MAIN_MENU)
+            return
         last4 = re.sub(r"\D", "", text)
         if len(last4) != 4:
             self.api.send_message(chat_id, "Потрібно рівно 4 цифри.", CANCEL_MENU)
@@ -416,6 +440,7 @@ class Dispatcher:
             sess.mode, sess.data = None, {}
             self.api.send_message(chat_id, info.describe(), MAIN_MENU)
             return
+        self.order_misses.setdefault(chat_id, []).append(self.clock())
         attempts = sess.data.get("attempts", 0) + 1
         if attempts >= MAX_ORDER_ATTEMPTS:
             sess.mode, sess.data = None, {}

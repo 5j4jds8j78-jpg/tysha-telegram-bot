@@ -119,3 +119,36 @@ def test_woocommerce_404_is_not_found():
 def test_woocommerce_requires_https():
     with pytest.raises(ValueError):
         WooCommerceOrders("http://s.example", "k", "s")
+
+
+def test_order_lockout_survives_new_conversations(make_bot):
+    d, api, clock = make_bot()
+    for _ in range(2):  # 2 conversations x 3 misses
+        d.handle(msg("Статус замовлення"))
+        for _ in range(3):
+            d.handle(msg("1043"))
+            d.handle(msg("0000"))
+    d.handle(msg("Статус замовлення"))
+    assert "Забагато невдалих спроб" in api.texts(USER["id"])[-1]
+    assert d.sessions[USER["id"]].mode is None
+    clock.t += 3601
+    d.handle(msg("Статус замовлення"))
+    d.handle(msg("1043"))
+    d.handle(msg("0937"))
+    assert "відправлено" in api.texts(USER["id"])[-1]
+
+
+def test_callback_without_message_is_answered_and_ignored(make_bot):
+    d, api, _ = make_bot()
+    answered = []
+    api.answer_callback_query = lambda cid, text=None: answered.append(cid)
+    d.handle({"update_id": 1, "callback_query": {"id": "x", "from": USER, "data": "cat:teaware"}})
+    d.handle({"update_id": 2, "callback_query": {"id": "y", "from": USER, "data": "cat:teaware",
+                                                 "message": {"chat": {"id": -100, "type": "group"}}}})
+    assert answered == ["x", "y"] and api.photos == []
+
+
+def test_message_without_sender_is_ignored(make_bot):
+    d, api, _ = make_bot()
+    d.handle({"update_id": 3, "message": {"message_id": 1, "chat": {"id": 1, "type": "private"}, "text": "hi"}})
+    assert api.sent == []
