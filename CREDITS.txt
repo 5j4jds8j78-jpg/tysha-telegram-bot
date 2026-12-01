@@ -1,0 +1,29 @@
+CREDITS — Tysha shop assistant (Telegram bot demo)
+=================================================
+
+"Тиша" (Tysha) is a fictional brand, the same one as in the WooCommerce demo
+(github.com/5j4jds8j78-jpg/tysha-woocommerce). No real brands, logos or people.
+
+PRODUCT PHOTOS (data/images/) — CC0 1.0, copied from the WooCommerce demo (demo/images/).
+Sources, as listed in that project's CREDITS.txt:
+  p-sencha.jpg             rawpixel   https://www.rawpixel.com/image/5902483/photo-image-background-public-domain-food
+  p-matcha.jpg             rawpixel   https://www.rawpixel.com/image/6021237/green-matcha-powder-free-public-domain-cc0-image
+  p-earl-grey.jpg          rawpixel   https://www.rawpixel.com/image/6036853/photo-image-public-domain-plant-nature
+  p-flowering-jasmine.jpg  rawpixel   https://www.rawpixel.com/image/5911404/image-public-domain-free-herb
+  p-meadow-blend.jpg       rawpixel   https://www.rawpixel.com/image/6031469/photo-image-public-domain-leaf-free
+  p-chamomile.jpg          rawpixel   https://www.rawpixel.com/image/5942454/free-public-domain-cc0-photo
+  p-rosehip.jpg            rawpixel   https://www.rawpixel.com/image/6041060/photo-image-public-domain-rose-fruit
+  p-teapot-dusk.jpg        StockSnap, Nashad Abdu   https://stocksnap.io/photo/ceramic-teapot-5811FEC469
+  p-kyusu-white.jpg        StockSnap, Burst         https://stocksnap.io/photo/hot-teapot-RVFDXZEEFB
+  p-cup-clay.jpg           rawpixel / Art Institute of Chicago   https://www.rawpixel.com/image/8953512/cup
+  p-infuser.jpg            rawpixel   https://www.rawpixel.com/image/5972941/free-public-domain-cc0-photo
+
+FONTS (used only to draw the portfolio screenshots)
+  Literata (tools/fonts/, Latin + Cyrillic subsets) — TypeTogether, SIL Open Font License 1.1
+      https://fonts.google.com/specimen/Literata
+  Inter (system font of the build machine, not bundled) — Rasmus Andersson, SIL OFL 1.1
+
+SCREENSHOTS (screenshots/) — drawn with Pillow by bot/render.py from simulator dialogues
+(python -m bot.simulate --render). The phone/Telegram look is a simplified drawing,
+not a capture of the Telegram app. Telegram is a trademark of its owner; it is named only
+to say which platform the bot runs on.
