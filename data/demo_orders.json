@@ -1,0 +1,8 @@
+{
+  "_note": "Fictional orders for offline demo mode. With WC_URL/WC_KEY/WC_SECRET set the bot asks the WooCommerce REST API instead.",
+  "orders": {
+    "1042": {"status": "processing", "phone_last4": "4521", "total": 620, "tracking": null},
+    "1043": {"status": "completed", "phone_last4": "0937", "total": 1340, "tracking": "20450123456789"},
+    "1044": {"status": "on-hold", "phone_last4": "7788", "total": 240, "tracking": null}
+  }
+}

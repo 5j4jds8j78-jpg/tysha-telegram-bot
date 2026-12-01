@@ -1,0 +1,57 @@
+{
+  "sencha-rankova-rosa": {
+    "keywords": ["зелений", "японський", "японія", "сенча", "трав'янистий", "свіжий", "бадьорить", "ранок"],
+    "traits": ["day", "fresh", "ritual"],
+    "caffeine": true
+  },
+  "matcha-ceremonial": {
+    "keywords": ["матча", "порошок", "латте", "зелений", "японія", "віничок", "збивати", "бадьорить", "знижка", "акція"],
+    "traits": ["day", "fresh", "unusual"],
+    "caffeine": true
+  },
+  "flowering-jasmine-star": {
+    "keywords": ["квітучий", "жасмин", "жасминовий", "квітка", "подарунок", "зелений", "незвичний"],
+    "traits": ["day", "floral", "unusual"],
+    "caffeine": true
+  },
+  "black-tea-bergamot": {
+    "keywords": ["чорний", "бергамот", "ерл", "грей", "earl", "grey", "цейлон", "молоко", "класика", "ранок", "міцний"],
+    "traits": ["day", "rich", "quick"],
+    "caffeine": true
+  },
+  "meadow-herbs-blend": {
+    "keywords": ["трав'яний", "трави", "м'ята", "чебрець", "липа", "меліса", "вечір", "без кофеїну", "сон", "заспокійливий"],
+    "traits": ["evening", "fresh", "ritual"],
+    "caffeine": false
+  },
+  "chamomile-whole-flowers": {
+    "keywords": ["ромашка", "квіти", "вечір", "без кофеїну", "сон", "заспокійливий", "медовий"],
+    "traits": ["evening", "floral", "quick"],
+    "caffeine": false
+  },
+  "dried-rosehip": {
+    "keywords": ["шипшина", "вітамін", "термос", "ягідний", "кислий", "без кофеїну", "вечір", "застуда"],
+    "traits": ["evening", "berry", "unusual"],
+    "caffeine": false
+  },
+  "teapot-dusk-600": {
+    "keywords": ["чайник", "кераміка", "синій", "ситечко", "посуд", "подарунок"],
+    "traits": ["ware"],
+    "caffeine": false
+  },
+  "kyusu-snow-300": {
+    "keywords": ["кюсю", "чайник", "порцеляна", "білий", "японський", "посуд", "сенча"],
+    "traits": ["ware"],
+    "caffeine": false
+  },
+  "cup-clay-120": {
+    "keywords": ["піала", "чашка", "кераміка", "глина", "посуд", "ручна робота", "подарунок"],
+    "traits": ["ware"],
+    "caffeine": false
+  },
+  "tea-infuser-ball": {
+    "keywords": ["сито", "ситечко", "кулька", "заварювач", "інфузер", "чашка", "аксесуар"],
+    "traits": ["ware"],
+    "caffeine": false
+  }
+}
