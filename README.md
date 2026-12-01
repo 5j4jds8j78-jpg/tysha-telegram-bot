@@ -1,5 +1,7 @@
 # Tysha shop assistant: a Telegram bot that answers from the shop's own catalog
 
+**▶ Try the live demo: [t.me/TyshaTeaDemoBot](https://t.me/TyshaTeaDemoBot)** — runs on the author's machine, so it may be offline at times.
+
 > **Demo project.** «Тиша» is a fictional loose-leaf tea shop, the same one as in the
 > [WooCommerce demo](https://github.com/5j4jds8j78-jpg/tysha-woocommerce). The bot's catalog is
 > generated from that shop's demo importer, so prices and products match. Nothing is sold.
