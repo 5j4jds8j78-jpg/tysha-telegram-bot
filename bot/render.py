@@ -634,7 +634,7 @@ def render_cover(screens: list[Path], path: Path, tests_count: int) -> Path:
     c.text(90, 510, "передає заявки менеджеру.", "regular", 25, soft)
     c.text(90, 552, f"Python  ·  Claude API  ·  {tests_count} {_plural(tests_count)}", "bold", 22, CLAY)
     feats = [
-        ("Відповіді лише з каталогу", "Ціни й умови — з бази магазину, без вигадок", CLAY),
+        ("Відповіді з каталогу магазину", "Суми у відповіді звіряються з даними товарів", CLAY),
         ("Підбір чаю за 3 питання", "Рекомендація з фото, ціною і посиланням", LEAF),
         ("Заявка й відповідь менеджера", "Ім’я та телефон — у робочий чат, відповідь — клієнту", LEAF),
     ]
@@ -654,7 +654,7 @@ def render_cover(screens: list[Path], path: Path, tests_count: int) -> Path:
         yy = 966 + i * 42
         c.ellipse(92, yy - 12, 101, yy - 3, fill=LEAF)
         c.text(116, yy, n, "regular", 22, (60, 66, 58))
-    c.text(90, 1140, "Вигаданий бренд. Скриншоти згенеровано симулятором діалогів бота.", "regular", 18, (140, 140, 130))
+    c.text(90, 1140, "Вигаданий бренд. Скриншоти згенеровано симулятором діалогів бота в офлайн-режимі (без виклику Claude).", "regular", 18, (140, 140, 130))
 
     img = c.final().convert("RGBA")
     phones = [Image.open(p).convert("RGB") for p in screens[:2]]
