@@ -6,9 +6,12 @@ multipart/form-data; Telegram returns a file_id that is reused for later sends.
 
 from __future__ import annotations
 
+import http.client
+import html
 import json
 import logging
 import mimetypes
+import re
 import time
 import urllib.error
 import urllib.request
@@ -34,6 +37,7 @@ class BotAPI:
         self.timeout = timeout
         self._open = opener
         self._file_ids: dict[str, str] = {}
+        self.max_inline_wait = 3
 
     # -- transport ---------------------------------------------------------------------
     def call(self, method: str, **params: Any) -> Any:
@@ -48,17 +52,27 @@ class BotAPI:
     def _send(self, method: str, req: urllib.request.Request, attempt: int = 0) -> Any:
         try:
             with self._open(req, timeout=self.timeout) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+                raw, status = resp.read(), getattr(resp, "status", 200)
         except urllib.error.HTTPError as exc:
-            data = json.loads(exc.read().decode("utf-8", "replace") or "{}")
+            raw, status = exc.read(), exc.code
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as exc:
+            raise TelegramError(method, f"network error: {type(exc).__name__}") from exc
+        try:
+            data = json.loads(raw.decode("utf-8", "replace") or "{}")
+        except ValueError:
+            # 502/504 from a gateway come back as HTML.
+            raise TelegramError(method, f"non-JSON response, HTTP {status}", status) from None
         if data.get("ok"):
             return data["result"]
         retry = (data.get("parameters") or {}).get("retry_after")
-        if retry and attempt < 2:
-            time.sleep(min(int(retry), 30))
+        if retry and int(retry) <= self.max_inline_wait and attempt == 0:
+            # Short flood waits are absorbed here; longer ones go to the caller, so one chat
+            # cannot freeze the whole polling loop.
+            time.sleep(int(retry))
             return self._send(method, req, attempt + 1)
         # The token is part of the URL, so it never appears in this message.
-        raise TelegramError(method, data.get("description", "unknown error"), data.get("error_code"), retry)
+        code = data.get("error_code") or (status if status >= 400 else None)
+        raise TelegramError(method, data.get("description", f"HTTP {status}"), code, retry)
 
     def _multipart(self, method: str, fields: dict[str, Any], file_field: str, path: Path) -> Any:
         boundary = uuid.uuid4().hex
@@ -85,11 +99,22 @@ class BotAPI:
         return self.call("getUpdates", offset=offset, timeout=timeout, allowed_updates=["message", "callback_query"])
 
     def send_message(self, chat_id: int, text: str, reply_markup: dict | None = None) -> dict:
+        try:
+            return self._send_message(chat_id, text, reply_markup, "HTML")
+        except TelegramError as exc:
+            if exc.code != 400 or "parse" not in str(exc).lower():
+                raise
+            # Broken markup must not cost the customer the answer: resend as plain text.
+            log.warning("HTML rejected by Telegram, resending as plain text")
+            plain = html.unescape(re.sub(r"<[^>]+>", "", text))
+            return self._send_message(chat_id, plain, reply_markup, None)
+
+    def _send_message(self, chat_id: int, text: str, reply_markup: dict | None, parse_mode: str | None) -> dict:
         return self.call(
             "sendMessage",
             chat_id=chat_id,
             text=text,
-            parse_mode="HTML",
+            parse_mode=parse_mode,
             reply_markup=reply_markup,
             link_preview_options={"is_disabled": True},
         )

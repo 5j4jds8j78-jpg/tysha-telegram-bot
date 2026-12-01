@@ -29,9 +29,18 @@ def load_dotenv(path: Path) -> None:
         os.environ.setdefault(key, value)
 
 
-def _int(name: str, default: int) -> int:
+class ConfigError(ValueError):
+    pass
+
+
+def _int(name: str, default: int | None) -> int | None:
     value = os.environ.get(name, "").strip()
-    return int(value) if value else default
+    if not value:
+        return default
+    try:
+        return int(value)
+    except ValueError:
+        raise ConfigError(f"{name} must be an integer, got {value!r}") from None
 
 
 @dataclass(frozen=True)
@@ -47,6 +56,7 @@ class Settings:
     wc_url: str = ""
     wc_key: str = ""
     wc_secret: str = ""
+    state_dir: Path = ROOT / "state"
 
     @property
     def ai_enabled(self) -> bool:
@@ -56,11 +66,10 @@ class Settings:
     def from_env(cls, env_file: Path | None = ROOT / ".env") -> "Settings":
         if env_file is not None:
             load_dotenv(env_file)
-        admin = os.environ.get("ADMIN_CHAT_ID", "").strip()
         return cls(
             bot_token=os.environ.get("BOT_TOKEN", "").strip(),
             anthropic_api_key=os.environ.get("ANTHROPIC_API_KEY", "").strip(),
-            admin_chat_id=int(admin) if admin else None,
+            admin_chat_id=_int("ADMIN_CHAT_ID", None),
             claude_model=os.environ.get("CLAUDE_MODEL", "").strip() or cls.claude_model,
             shop_url=(os.environ.get("SHOP_URL", "").strip() or cls.shop_url).rstrip("/"),
             rate_limit_burst=_int("RATE_LIMIT_BURST", cls.rate_limit_burst),
@@ -69,4 +78,9 @@ class Settings:
             wc_url=os.environ.get("WC_URL", "").strip().rstrip("/"),
             wc_key=os.environ.get("WC_KEY", "").strip(),
             wc_secret=os.environ.get("WC_SECRET", "").strip(),
+            state_dir=Path(os.environ.get("STATE_DIR", "").strip() or ROOT / "state"),
         )
+
+    @property
+    def default_salt(self) -> bool:
+        return self.log_salt in ("tysha-demo", "change-me")
